@@ -1,0 +1,10 @@
+fastapi
+uvicorn[standard]
+httpx
+beautifulsoup4
+lxml
+playwright
+jinja2
+python-multipart
+selectolax
+tldextract

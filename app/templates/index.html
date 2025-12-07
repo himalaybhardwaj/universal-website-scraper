@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Universal Scraper MVP</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      margin: 0;
+      padding: 1.5rem;
+      background: #f7f7f7;
+    }
+    h1 {
+      margin-bottom: 1rem;
+    }
+    .card {
+      background: #fff;
+      padding: 1rem 1.25rem;
+      border-radius: 8px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+      margin-bottom: 1rem;
+    }
+    label {
+      font-size: 0.9rem;
+      font-weight: 500;
+    }
+    input[type="text"] {
+      width: 100%;
+      padding: 0.5rem 0.75rem;
+      margin-top: 0.25rem;
+      box-sizing: border-box;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      font-size: 0.9rem;
+    }
+    button {
+      padding: 0.5rem 1.2rem;
+      margin-top: 0.75rem;
+      border-radius: 4px;
+      border: none;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+    button.primary {
+      background: #2563eb;
+      color: white;
+    }
+    button.secondary {
+      background: #e5e7eb;
+      color: #111827;
+      margin-left: 0.5rem;
+    }
+    .loading {
+      font-size: 0.9rem;
+      color: #6b7280;
+      margin-top: 0.5rem;
+    }
+    .error {
+      color: #b91c1c;
+      font-size: 0.9rem;
+      margin-top: 0.5rem;
+    }
+    details {
+      margin-bottom: 0.5rem;
+    }
+    summary {
+      cursor: pointer;
+      font-weight: 500;
+      font-size: 0.95rem;
+    }
+    pre {
+      background: #111827;
+      color: #f9fafb;
+      padding: 0.75rem;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      overflow-x: auto;
+    }
+    .section-meta {
+      font-size: 0.8rem;
+      color: #6b7280;
+    }
+  </style>
+</head>
+<body>
+  <h1>Universal Website Scraper</h1>
+
+  <div class="card">
+    <label for="url-input">URL to scrape</label>
+    <input id="url-input" type="text" placeholder="https://example.com" />
+    <div>
+      <button class="primary" id="scrape-btn">Scrape</button>
+      <button class="secondary" id="download-btn" disabled>Download JSON</button>
+    </div>
+    <div id="status" class="loading" style="display:none;">Scraping...</div>
+    <div id="error" class="error"></div>
+  </div>
+
+  <div class="card" id="summary-card" style="display:none;">
+    <h2>Result summary</h2>
+    <p><strong>URL:</strong> <span id="summary-url"></span></p>
+    <p><strong>Scraped at:</strong> <span id="summary-time"></span></p>
+    <p><strong>Title:</strong> <span id="summary-title"></span></p>
+    <p><strong>Description:</strong> <span id="summary-desc"></span></p>
+  </div>
+
+  <div class="card" id="sections-card" style="display:none;">
+    <h2>Sections</h2>
+    <div id="sections-container"></div>
+  </div>
+
+  <div class="card" id="errors-card" style="display:none;">
+    <h2>Errors</h2>
+    <pre id="errors-pre"></pre>
+  </div>
+
+  <script>
+    const scrapeBtn = document.getElementById('scrape-btn');
+    const downloadBtn = document.getElementById('download-btn');
+    const urlInput = document.getElementById('url-input');
+    const statusEl = document.getElementById('status');
+    const errorEl = document.getElementById('error');
+    const summaryCard = document.getElementById('summary-card');
+    const sectionsCard = document.getElementById('sections-card');
+    const sectionsContainer = document.getElementById('sections-container');
+    const errorsCard = document.getElementById('errors-card');
+    const errorsPre = document.getElementById('errors-pre');
+
+    const summaryUrl = document.getElementById('summary-url');
+    const summaryTime = document.getElementById('summary-time');
+    const summaryTitle = document.getElementById('summary-title');
+    const summaryDesc = document.getElementById('summary-desc');
+
+    let lastResult = null;
+
+    scrapeBtn.addEventListener('click', async () => {
+      const url = urlInput.value.trim();
+      if (!url) {
+        errorEl.textContent = 'Please enter a URL.';
+        return;
+      }
+
+      errorEl.textContent = '';
+      statusEl.style.display = 'block';
+      statusEl.textContent = 'Scraping...';
+      downloadBtn.disabled = true;
+      summaryCard.style.display = 'none';
+      sectionsCard.style.display = 'none';
+      errorsCard.style.display = 'none';
+      sectionsContainer.innerHTML = '';
+
+      try {
+        const resp = await fetch('/scrape', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url })
+        });
+
+        if (!resp.ok) {
+          throw new Error('Request failed with status ' + resp.status);
+        }
+
+        const data = await resp.json();
+        const result = data.result;
+        lastResult = result;
+
+        // Summary
+        summaryUrl.textContent = result.url;
+        summaryTime.textContent = result.scrapedAt;
+        summaryTitle.textContent = result.meta?.title || '';
+        summaryDesc.textContent = result.meta?.description || '';
+        summaryCard.style.display = 'block';
+
+        // Sections
+        sectionsContainer.innerHTML = '';
+        (result.sections || []).forEach((section, idx) => {
+          const details = document.createElement('details');
+          const summary = document.createElement('summary');
+          const meta = document.createElement('div');
+          const pre = document.createElement('pre');
+
+          summary.textContent = `${idx + 1}. ${section.label} (${section.type})`;
+          meta.className = 'section-meta';
+          meta.textContent = `ID: ${section.id} | Source: ${section.sourceUrl}`;
+
+          pre.textContent = JSON.stringify(section, null, 2);
+
+          details.appendChild(summary);
+          details.appendChild(meta);
+          details.appendChild(pre);
+          sectionsContainer.appendChild(details);
+        });
+        sectionsCard.style.display = 'block';
+
+        // Errors
+        if (result.errors && result.errors.length) {
+          errorsPre.textContent = JSON.stringify(result.errors, null, 2);
+          errorsCard.style.display = 'block';
+        } else {
+          errorsCard.style.display = 'none';
+        }
+
+        downloadBtn.disabled = false;
+      } catch (err) {
+        console.error(err);
+        errorEl.textContent = err.message || 'Unknown error';
+      } finally {
+        statusEl.style.display = 'none';
+      }
+    });
+
+    downloadBtn.addEventListener('click', () => {
+      if (!lastResult) return;
+      const blob = new Blob(
+        [JSON.stringify({ result: lastResult }, null, 2)],
+        { type: 'application/json' }
+      );
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'scrape_result.json';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    });
+  </script>
+</body>
+</html>

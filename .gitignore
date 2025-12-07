@@ -1,0 +1,25 @@
+# Python venv
+venv/
+.env
+
+# Playwright browsers
+playwright/.cache/
+ms-playwright/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+
+# VSCode
+.vscode/
+
+# Logs
+*.log
+
+# Uvicorn reload artifacts
+*.pid
+
+# OS files
+.DS_Store
+Thumbs.db
